@@ -1,9 +1,9 @@
 [submodule "api"]
 	path = api
-	url = git@github.com:luyunix/api.git
+	url = git@github.com:lucent-io/api.git
 [submodule "ui"]
 	path = ui
-	url = git@github.com:luyunix/ui.git
+	url = git@github.com:lucent-io/ui.git
 [submodule "sandbox"]
 	path = sandbox
-	url = git@github.com:luyunix/sandbox.git
+	url = git@github.com:lucent-io/sandbox.git

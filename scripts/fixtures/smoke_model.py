@@ -1,10 +1,10 @@
 """Deterministic OpenAI-compatible responses for an isolated deployment rehearsal."""
 
 import argparse
+from contextlib import suppress
 import json
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
 
 TITLE = "Deployment smoke test"
 RESULT = "FABER_SMOKE_OK"
@@ -31,6 +31,12 @@ def answer(messages: list[dict]) -> dict:
                 "name": "browser_navigate", "arguments": json.dumps({"url": PAGE}),
             },
         }]}
+    elif "FABER_WAIT_SMOKE" in text and "确认继续" not in text:
+        return {"role": "assistant", "content": None, "tool_calls": [{
+            "id": "call_smoke_question", "type": "function", "function": {
+                "name": "message_ask_user", "arguments": json.dumps({"text": "可以继续吗？"}),
+            },
+        }]}
     elif "你正在执行一个多步骤任务中的一部分" in text or latest["role"] == "tool":
         result = {"success": True, "result": "Step verified", "attachments": []}
     else:
@@ -44,8 +50,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        message = answer(request["messages"])
-        time.sleep(0.35)
+        messages = request["messages"]
+        latest = messages[-1].get("content") or ""
+        message = answer(messages)
+        if "FABER_TIMEOUT_SMOKE" in latest:
+            time.sleep(15)
+        elif "FABER_RECONNECT_SMOKE" in latest:
+            time.sleep(2)
+        else:
+            time.sleep(0.35)
         body = json.dumps({
             "id": "chatcmpl-faber-smoke", "object": "chat.completion", "created": int(time.time()),
             "model": request["model"], "choices": [{
@@ -57,7 +70,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        with suppress(BrokenPipeError, ConnectionResetError):
+            self.wfile.write(body)
 
 
 if __name__ == "__main__":

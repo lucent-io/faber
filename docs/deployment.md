@@ -46,11 +46,11 @@ docker compose --env-file .env.production -f compose.production.yml exec api \
 
 ## 数据、更新和回滚
 
-- `postgres_data` 持久化会话、消息、事件和文件元数据；`api_data` 持久化文件正文和运行配置；`redis_data` 持久化队列数据；`caddy_data` 和 `caddy_config` 持久化证书与配置。沙箱的临时工作目录不做持久化。
+- `postgres_data` 持久化会话、消息、事件和文件元数据；`api_data` 持久化文件正文和运行配置；`redis_data` 持久化 Redis 缓存；`caddy_data` 和 `caddy_config` 持久化证书与配置。任务在 API 进程内运行，重启后只保留已落库的进度，不会重新执行任务。沙箱的临时工作目录不做持久化。
 - 更新前保留数据库逻辑备份与 `api_data` 的一致快照；先暂停写入，验证备份可用，再更新已固定的主仓库和子模块版本。API 启动会自动运行 Alembic 迁移。
 - 回滚先恢复上一版代码和对应子模块；如果已经执行了不兼容的数据库迁移，需恢复相配套的数据备份，不能只换镜像。不要使用 `down -v` 停止生产实例。
 - 排查可用 `docker compose --env-file .env.production -f compose.production.yml logs --tail=100 api gateway sandbox`。日志和备份不要公开分享。
 
 ## 本机验收说明
 
-保持回环绑定，可将 `FABER_HTTP_PORT` 和 `FABER_HTTPS_PORT` 改为 `8300` 和 `8443`，并用 `-p faber-deploy-check` 使用单独的容器和数据卷。`scripts/fixtures/smoke_model.py` 是可选的 OpenAI 兼容测试模型，只用于验收环境。需要验证浏览器步骤时，发送含 `FABER_BROWSER_SMOKE` 的任务；模型会要求沙箱打开内联测试页，不需要访问第三方网站。正式服务不要启用它。
+保持回环绑定，可将 `FABER_HTTP_PORT` 和 `FABER_HTTPS_PORT` 改为 `8300` 和 `8443`，并用 `-p faber-deploy-check` 使用单独的容器和数据卷。`scripts/fixtures/smoke_model.py` 是可选的 OpenAI 兼容测试模型，只用于验收环境。`FABER_BROWSER_SMOKE` 让沙箱打开内联测试页；追加 `FABER_RECONNECT_SMOKE` 可以留出刷新时间。无进度超时设为小于 15 秒时，`FABER_TIMEOUT_SMOKE` 会触发超时。`FABER_WAIT_SMOKE` 会先提问，回复「确认继续」后跑完。正式服务不要启用它。
